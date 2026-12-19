@@ -643,7 +643,7 @@ function bldPdf(f){
   var defRows='';
   if(f.df&&f.df.length){
     defRows='<table style="width:100%;table-layout:fixed;font-size:10px;border-collapse:collapse;margin-bottom:10px">'+
-      '<tr style="background:#c45040;color:#fff"><th style="padding:4px;border:1px solid #c45040">Тип</th><th style="padding:4px;border:1px solid #c45040;width:40px">Чаш.</th><th style="padding:4px;border:1px solid #c45040">Описание</th><th style="padding:4px;border:1px solid #c45040;width:50px">Вычет</th></tr>'+
+      '<tr style="background:#c45040;color:#fff"><th style="padding:4px;border:1px solid #c45040">Тип дефекта</th><th style="padding:4px;border:1px solid #c45040;width:40px">Чаш.</th><th style="padding:4px;border:1px solid #c45040">Описание</th><th style="padding:4px;border:1px solid #c45040;width:50px">Вычет</th></tr>'+
       f.df.map(function(d){
         return '<tr>'+
           '<td style="padding:3px 5px;border:1px solid #ddd">'+(d.type==='taint'?'Taint (-2)':'Fault (-4)')+'</td>'+
