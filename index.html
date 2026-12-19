@@ -671,7 +671,7 @@ function bldPdf(f){
   return '<div style="font-family:Arial,sans-serif;color:#1a1612;padding:28px;max-width:700px;margin:auto">'+
     '<div style="text-align:center;margin-bottom:18px;border-bottom:3px solid #b8892e;padding-bottom:12px">'+
       '<h1 style="font-size:21px;margin:0">Specialty Coffee Association</h1>'+
-      '<p style="margin:4px 0 0;font-size:12px;color:#5a4d3e">Форма для дегустации арабики</p>'+
+      '<p style="margin:4px 0 0;font-size:12px;color:#5a4d3e">Форма для дегустации</p>'+
     '</div>'+
     '<table style="width:100%;table-layout:fixed;font-size:11px;border-collapse:collapse;margin-bottom:14px">'+
       '<tr><td style="padding:4px 7px;border:1px solid #ccc;width:25%;background:#f5f0e8"><b>Имя:</b></td><td style="padding:4px 7px;border:1px solid #ccc;word-wrap:break-word">'+es(f.nm||'-')+'</td><td style="padding:4px 7px;border:1px solid #ccc;width:20%;background:#f5f0e8"><b>Дата:</b></td><td style="padding:4px 7px;border:1px solid #ccc">'+fd(f.dt)+'</td></tr>'+
@@ -688,7 +688,8 @@ function bldPdf(f){
     '</table>'+
     defRows+
     tail+
-    '<div style="margin-top:14px;text-align:center;font-size:9px;color:#999">Cupping Pro · '+new Date().toLocaleString('ru-RU')+'</div>'+
+    '<div style="margin-top:14px;text-align:center;font-size:9px;color:#999;line-height:1.6">Cupping Pro · '+new Date().toLocaleString('ru-RU')+
+      '<br>Разработчик — Ланцов Роман · <span style="color:#b8892e">https://romkalan.github.io/CuppingPro/</span></div>'+
   '</div>';
 }
 
