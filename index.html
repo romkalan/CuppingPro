@@ -575,14 +575,14 @@ function renSaved(){
 }
 
 /* ---- Диаграмма профиля образца: SVG, без библиотек ---- */
-var CH_L=['Аромат','Букет','Послевкусие','Кислотность','Тело','Баланс','Сладость','Общая'];
+var CH_L=['Аромат','Букет','Послевкусие','Кислотность','Тело','Баланс','Однородность','Чистая чашка','Сладость','Общая'];
 
 function togChart(){S.chart=document.getElementById('chkChart').checked;localStorage.setItem('cp_chart',S.chart?'1':'0')}
 
-// 8 значений для секторов: баллы SCA 0–10 (сладость — 2 за чашку)
+// 10 значений для секторов: баллы SCA 0–10 (однородность, чистая чашка, сладость — 2 за чашку)
 function chVals(f){
-  var sw=(f.swc||[]).filter(Boolean).length*2;
-  return [f.fas||0,f.fls||0,f.ats||0,f.acs||0,f.bds||0,f.bls||0,sw,f.ovs||0];
+  var c=function(a){return (a||[]).filter(Boolean).length*2};
+  return [f.fas||0,f.fls||0,f.ats||0,f.acs||0,f.bds||0,f.bls||0,c(f.uc),c(f.cc),c(f.swc),f.ovs||0];
 }
 
 // сектор полярной диаграммы (углы в градусах)
