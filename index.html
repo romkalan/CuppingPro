@@ -39,6 +39,8 @@ header{position:sticky;top:0;z-index:100;background:var(--glass);backdrop-filter
 .btn-icon{padding:7px 9px}
 .theme-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--brd);background:var(--card);color:var(--acc);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
 .theme-btn:hover{border-color:var(--acc);background:var(--acc-dim)}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:600;color:var(--fg2);cursor:pointer;white-space:nowrap;user-select:none}
+.chk input{width:15px;height:15px;accent-color:var(--acc);cursor:pointer;margin:0}
 .hide-sm{display:inline}
 .page{display:none;position:relative;z-index:1;padding:16px;max-width:920px;margin:0 auto;animation:fu .4s ease}
 .page.active{display:block}
@@ -172,6 +174,7 @@ input[type="range"]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;b
     <div id="hfa" style="display:none;gap:5px" class="hdr-actions">
       <button class="btn btn-sm" onclick="doSave()"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span class="hide-sm">Сохранить</span></button>
       <button class="btn btn-sm" onclick="expFormJson()"><i class="fa-solid fa-download" aria-hidden="true"></i><span class="hide-sm">JSON</span></button>
+      <label class="chk" title="Добавить диаграмму профиля в PDF"><input type="checkbox" id="chkChart" onchange="togChart()"><span class="hide-sm">Диаграмма</span></label>
       <button class="btn btn-sm" id="pdfBtn" onclick="expPdf()"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="hide-sm">PDF</span></button>
       <button class="btn btn-sm btn-accent smb" onclick="sharePdf()"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span class="hide-sm">Поделиться</span></button>
     </div>
@@ -327,7 +330,7 @@ input[type="range"]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;b
 <script>
 var SK='cp_forms_v2',MX=10,SC=[];
 for(var i=600;i<=1000;i+=25)SC.push(i/100);
-var S={pg:'home',th:localStorage.getItem('cp_th')||'dark',forms:[],cur:null,eid:null,snp:null};
+var S={pg:'home',th:localStorage.getItem('cp_th')||'dark',forms:[],cur:null,eid:null,snp:null,chart:localStorage.getItem('cp_chart')==='1'};
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function td(){return new Date().toISOString().split('T')[0]}
@@ -530,6 +533,46 @@ function renSaved(){
   }).join('');
 }
 
+/* ---- Диаграмма профиля образца: SVG, без библиотек ---- */
+var CH_L=['Аромат','Букет','Послевкусие','Кислотность','Тело','Баланс','Сладость','Общая'];
+
+function togChart(){S.chart=document.getElementById('chkChart').checked;localStorage.setItem('cp_chart',S.chart?'1':'0')}
+
+// 8 значений для секторов: баллы SCA 0–10 (сладость — 2 за чашку)
+function chVals(f){
+  var sw=(f.swc||[]).filter(Boolean).length*2;
+  return [f.fas||0,f.fls||0,f.ats||0,f.acs||0,f.bds||0,f.bls||0,sw,f.ovs||0];
+}
+
+// сектор полярной диаграммы (углы в градусах)
+function chSec(cx,cy,r,a0,a1){
+  var p0=a0*Math.PI/180,p1=a1*Math.PI/180;
+  return '<path d="M'+cx+' '+cy+' L'+(cx+r*Math.cos(p0)).toFixed(1)+' '+(cy+r*Math.sin(p0)).toFixed(1)+
+    ' A'+r.toFixed(1)+' '+r.toFixed(1)+' 0 0 1 '+(cx+r*Math.cos(p1)).toFixed(1)+' '+(cy+r*Math.sin(p1)).toFixed(1)+' Z"'+
+    ' fill="#b8892e" fill-opacity="0.33" stroke="#b8892e" stroke-width="1"/>';
+}
+
+// вся диаграмма: сектора равного угла, радиус = балл/10
+function chSvg(f){
+  var v=chVals(f),n=v.length,cx=190,cy=142,R=82,step=360/n,k='',i,r,b,lx,ly,anc;
+  k+='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 300" width="340" height="268" style="display:block;margin:0 auto">';
+  k+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="#fffdf8" stroke="#e3d6c0"/>';
+  for(i=1;i<=4;i++)k+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(R*i/4)+'" fill="none" stroke="#e7dcc9" stroke-dasharray="2 3"/>';
+  for(i=0;i<n;i++){
+    r=R*v[i]/10;
+    if(r>0.5)k+=chSec(cx,cy,r,-90-step/2+i*step,-90+step/2+i*step);
+    b=(-90+step*i)*Math.PI/180;
+    lx=cx+Math.cos(b)*R*1.32;ly=cy+Math.sin(b)*R*1.32;
+    anc=Math.cos(b)>0.3?'start':(Math.cos(b)<-0.3?'end':'middle');
+    k+='<text x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="'+anc+'" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#3a2f24">'+CH_L[i]+'</text>';
+    k+='<text x="'+lx.toFixed(1)+'" y="'+(ly+13).toFixed(1)+'" text-anchor="'+anc+'" font-family="Arial,sans-serif" font-size="10.5" fill="#8a6d2f">'+v[i].toFixed(2)+'</text>';
+  }
+  k+='<circle cx="'+cx+'" cy="'+cy+'" r="40" fill="#fffdf8" opacity="0.94"/>';
+  k+='<text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#b8892e">'+f.fs.toFixed(2)+'</text>';
+  k+='<text x="'+cx+'" y="'+(cy+17)+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="8" fill="#8a7a63">итог SCA</text>';
+  return k+'</svg>';
+}
+
 function bldPdf(f){
   var c=gc(f.fs),sc=function(v){return v?v.toFixed(2):'--'},cs=function(a){return(a||[]).filter(Boolean).length*2};
   var dt=0;(f.df||[]).forEach(function(d){dt+=(d.type==='fault'?4:2)*(parseInt(d.cups)||0)});
@@ -572,6 +615,18 @@ function bldPdf(f){
     '</table>';
   }
 
+  // итоговый блок: с диаграммой профиля (галочка «Диаграмма» в шапке) или без неё
+  var totalBox='<div style="text-align:center;border:2px solid #b8892e;border-radius:8px;padding:14px">'+
+      '<div style="font-size:11px;color:#5a4d3e">ИТОГОВАЯ ОЦЕНКА</div>'+
+      '<div style="font-size:34px;font-weight:700;color:#b8892e;font-family:serif">'+f.fs.toFixed(2)+'</div>'+
+      '<div style="margin-top:3px;font-size:12px;font-weight:600">'+c.l+'</div>'+
+    '</div>';
+  var tail='<div style="margin-top:6px">'+totalBox+'</div>';
+  if(S.chart&&f.fs>0)tail='<div style="display:flex;align-items:center;gap:10px;margin-top:6px;page-break-inside:avoid">'+
+      '<div style="flex:0 0 auto;text-align:center">'+chSvg(f)+
+      '<div style="font-size:9px;color:#8a7a63">Профиль образца · радиус сектора = балл SCA</div></div>'+
+      '<div style="flex:1">'+totalBox+'</div></div>';
+
   return '<div style="font-family:Arial,sans-serif;color:#1a1612;padding:28px;max-width:700px;margin:auto">'+
     '<div style="text-align:center;margin-bottom:18px;border-bottom:3px solid #b8892e;padding-bottom:12px">'+
       '<h1 style="font-size:21px;margin:0">Specialty Coffee Association</h1>'+
@@ -591,11 +646,7 @@ function bldPdf(f){
       trs+
     '</table>'+
     defRows+
-    '<div style="text-align:center;border:2px solid #b8892e;border-radius:8px;padding:14px;margin-top:6px">'+
-      '<div style="font-size:11px;color:#5a4d3e">ИТОГОВАЯ ОЦЕНКА</div>'+
-      '<div style="font-size:34px;font-weight:700;color:#b8892e;font-family:serif">'+f.fs.toFixed(2)+'</div>'+
-      '<div style="margin-top:3px;font-size:12px;font-weight:600">'+c.l+'</div>'+
-    '</div>'+
+    tail+
     '<div style="margin-top:14px;text-align:center;font-size:9px;color:#999">Cupping Pro · '+new Date().toLocaleString('ru-RU')+'</div>'+
   '</div>';
 }
@@ -631,7 +682,8 @@ document.getElementById('ifile').addEventListener('change',function(){
 
 window.addEventListener('scroll',function(){document.getElementById('stb').classList.toggle('vis',window.scrollY>400)},{passive:true});
 
-function init(){apTh();ldF();goPage('home');updFormCount()}
+function init(){apTh();ldF();goPage('home');updFormCount();
+  var cc=document.getElementById('chkChart');if(cc)cc.checked=S.chart;}
 init();
 </script>
 </body>
