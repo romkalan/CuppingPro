@@ -507,10 +507,51 @@ function delF(id){
   showM('Удалить форму?','«'+nm+'» будет удалена безвозвратно.',[{t:'Отмена'},{t:'Удалить',c:'btn-danger',a:function(){S.forms=S.forms.filter(function(x){return x.id!==id});svF();renSaved();updFormCount();toast('Удалено','ok')}}]);
 }
 
+/* ---- Экспорт PDF: один за раз, проверка пустого рендера и ретрай ---- */
+var PDF_OPT={margin:[8,8,8,8],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}};
+var _expBusy=false;
+
+function expLock(){if(_expBusy){toast('PDF уже формируется, секунду…','wa');return false}_expBusy=true;return true}
+
+// html2canvas иногда отдаёт белый лист — проверяем, есть ли в canvas хоть что-то
+function cvBlank(c){
+  try{
+    var d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    for(var i=0;i<d.length;i+=212){if(d[i]<250||d[i+1]<250||d[i+2]<250)return false}
+    return true
+  }catch(e){return false}
+}
+
+// собирает canvas бланка; если лист пустой — пересобирает (до 3 попыток)
+// возвращает {w: воркер html2pdf} — сам воркер thenable, поэтому прячем в объект
+function pdfWorker(f,tryN){
+  var pa=document.getElementById('print-area');
+  pa.innerHTML=bldPdf(f);
+  var w=html2pdf().set(PDF_OPT).from(pa.firstElementChild).toCanvas();
+  return w.get('canvas').then(function(c){
+    if(!cvBlank(c))return {w:w};
+    if(tryN>=2)throw new Error('blank pdf');
+    // небольшая пауза и пересборка: html2canvas иногда отдаёт белый лист
+    return new Promise(function(res){setTimeout(res,300)}).then(function(){return pdfWorker(f,tryN+1)});
+  });
+}
+
+function pdfDoc(f){return pdfWorker(f,0).then(function(r){return r.w.toPdf().get('pdf')})}
+
+// скачать PDF формы (одна выгрузка за раз — защита от двойного клика)
+function savePdf(f){
+  if(!expLock())return Promise.resolve();
+  return pdfDoc(f).then(function(pdf){
+    pdf.save('cupping_'+(f.sn||'1')+'.pdf');
+    toast('PDF сохранён','ok');
+  }).catch(function(){
+    toast('Не удалось собрать PDF — попробуйте ещё раз','er');
+  }).then(function(){_expBusy=false});
+}
+
 function expSPdf(id){
   var f=null;for(var i=0;i<S.forms.length;i++){if(S.forms[i].id===id){f=S.forms[i];break}}if(!f)return;
-  var pa=document.getElementById('print-area');pa.innerHTML=bldPdf(f);
-  html2pdf().set({margin:[8,8,8,8],filename:'cupping_'+(f.sn||'1')+'.pdf',image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(pa.firstElementChild).save().then(function(){pa.innerHTML='';toast('PDF сохранён','ok')}).catch(function(){pa.innerHTML='';toast('Ошибка PDF','er')});
+  savePdf(f);
 }
 function expFormJson(){
   syncDom();var f=S.cur;if(!f)return;
@@ -651,19 +692,26 @@ function bldPdf(f){
   '</div>';
 }
 
+function pdfBtnRestore(btn){
+  btn.disabled=false;
+  btn.innerHTML='<i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="hide-sm">PDF</span>';
+}
 function expPdf(){
-  syncDom();var f=S.cur,pa=document.getElementById('print-area'),btn=document.getElementById('pdfBtn');
+  var btn=document.getElementById('pdfBtn');
+  if(_expBusy){toast('PDF уже формируется, секунду…','wa');return}
+  syncDom();var f=S.cur;
   btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span class="hide-sm">PDF…</span>';
-  pa.innerHTML=bldPdf(f);
-  html2pdf().set({margin:[8,8,8,8],filename:'cupping_'+(f.sn||'1')+'.pdf',image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(pa.firstElementChild).save().then(function(){pa.innerHTML='';btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="hide-sm">PDF</span>';toast('PDF сохранён','ok')}).catch(function(){pa.innerHTML='';btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-file-pdf" aria-hidden="true"></i><span class="hide-sm">PDF</span>';toast('Ошибка PDF','er')});
+  savePdf(f).then(function(){pdfBtnRestore(btn)});
 }
 function sharePdf(){
-  syncDom();var f=S.cur,pa=document.getElementById('print-area');pa.innerHTML=bldPdf(f);
-  html2pdf().set({margin:[8,8,8,8],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(pa.firstElementChild).outputPdf('blob').then(function(blob){
-    pa.innerHTML='';var file=new File([blob],'cupping_'+(f.sn||'1')+'.pdf',{type:'application/pdf'});
+  syncDom();var f=S.cur;
+  if(!expLock())return;
+  pdfDoc(f).then(function(pdf){
+    var blob=pdf.output('blob');
+    var file=new File([blob],'cupping_'+(f.sn||'1')+'.pdf',{type:'application/pdf'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({title:'Каппинг',text:(f.ds||'Образец')+' — '+f.fs.toFixed(2),files:[file]}).then(function(){toast('Отправлено','ok')}).catch(function(){})}
     else{var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='cupping_'+(f.sn||'1')+'.pdf';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);toast('PDF скачан','wa')}
-  }).catch(function(e){pa.innerHTML='';toast('Ошибка','er')});
+  }).catch(function(){toast('Не удалось собрать PDF — попробуйте ещё раз','er')}).then(function(){_expBusy=false});
 }
 
 function trigImp(){document.getElementById('ifile').click()}
