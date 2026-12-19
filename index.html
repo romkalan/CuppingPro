@@ -508,8 +508,10 @@ function delF(id){
 }
 
 /* ---- Экспорт PDF: один за раз, проверка пустого рендера и ретрай ---- */
-var PDF_OPT={margin:[8,8,8,8],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}};
+/* enableLinks:false — штатные ссылки html2pdf дают рамку без запаса; свою ссылку добавляем сами в addCreditLink */
+var PDF_OPT={margin:[8,8,8,8],enableLinks:false,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}};
 var _expBusy=false;
+var _pdfCvW=0;
 
 function expLock(){if(_expBusy){toast('PDF уже формируется, секунду…','wa');return false}_expBusy=true;return true}
 
@@ -529,7 +531,7 @@ function pdfWorker(f,tryN){
   pa.innerHTML=bldPdf(f);
   var w=html2pdf().set(PDF_OPT).from(pa.firstElementChild).toCanvas();
   return w.get('canvas').then(function(c){
-    if(!cvBlank(c))return {w:w};
+    if(!cvBlank(c)){_pdfCvW=c.width;return {w:w};}
     if(tryN>=2)throw new Error('blank pdf');
     // небольшая пауза и пересборка: html2canvas иногда отдаёт белый лист
     return new Promise(function(res){setTimeout(res,300)}).then(function(){return pdfWorker(f,tryN+1)});
@@ -538,10 +540,22 @@ function pdfWorker(f,tryN){
 
 function pdfDoc(f){return pdfWorker(f,0).then(function(r){return r.w.toPdf().get('pdf')})}
 
+// кликабельная ссылка «Cupping Pro» внизу PDF: jsPDF-аннотация поверх картинки
+function addCreditLink(pdf){
+  var root=document.querySelector('#print-area > div'),a=root&&root.querySelector('a[href]');
+  if(!a||!_pdfCvW)return;
+  var R=root.getBoundingClientRect(),A=a.getBoundingClientRect();
+  var pageW=pdf.internal.pageSize.getWidth(),m=8,wmm=pageW-2*m;
+  var contPx=_pdfCvW/2,k=wmm/contPx,shift=Math.max(0,(contPx-R.width)/2);
+  var x=m+(shift+A.left-R.left)*k,y=m+(A.top-R.top)*k;
+  pdf.link(x-0.6,y-0.6,A.width*k+1.2,A.height*k+1.2,{url:'https://romkalan.github.io/CuppingPro/'});
+}
+
 // скачать PDF формы (одна выгрузка за раз — защита от двойного клика)
 function savePdf(f){
   if(!expLock())return Promise.resolve();
   return pdfDoc(f).then(function(pdf){
+    addCreditLink(pdf);
     pdf.save('cupping_'+(f.sn||'1')+'.pdf');
     toast('PDF сохранён','ok');
   }).catch(function(){
@@ -689,7 +703,7 @@ function bldPdf(f){
     defRows+
     tail+
     '<div style="margin-top:14px;text-align:center;font-size:9px;color:#999;line-height:1.6">Cupping Pro · '+new Date().toLocaleString('ru-RU')+
-      '<br>Разработчик — Ланцов Роман · <span style="color:#b8892e">https://romkalan.github.io/CuppingPro/</span></div>'+
+      '<br>Разработчик — Ланцов Роман · <a href="https://romkalan.github.io/CuppingPro/" style="color:#b8892e;text-decoration:none">Cupping Pro</a></div>'+
   '</div>';
 }
 
